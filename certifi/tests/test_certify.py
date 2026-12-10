@@ -28,6 +28,13 @@ GLOBALTRUST_2020_SHA256 = (
     "9a296a5182d1d451a2e37f439b74daafa267523329f90f9a0d2007c334e23c9a"
 )
 
+# eMudhra "emSign ECC Root CA - G3" root, removed from the bundle
+# (CVE-2026-144304), keyed by the SHA-256 fingerprint of the DER-encoded
+# certificate.
+EMSIGN_ECC_ROOT_CA_G3_SHA256 = (
+    "86a1ecba089c4a8d3bbe2734c612ba341d813e043cf9e8a862cd5c57a36bbe6b"
+)
+
 
 def _bundle_sha256_fingerprints():
     with open(certifi.where(), encoding="ascii") as f:
@@ -78,3 +85,13 @@ class TestCertifi(unittest.TestCase):
             "GLOBALTRUST 2020 root still in CA bundle"
         )
         assert "GLOBALTRUST 2020" not in certifi.contents()
+
+    def test_emsign_ecc_root_ca_g3_not_trusted(self) -> None:
+        # CVE-2026-144304: a chain anchored at the emSign ECC Root CA - G3
+        # root must not validate against the bundle, so that root may not
+        # be in it.
+        trusted = _bundle_sha256_fingerprints()
+        assert EMSIGN_ECC_ROOT_CA_G3_SHA256 not in trusted, (
+            "emSign ECC Root CA - G3 root still in CA bundle"
+        )
+        assert "emSign ECC Root CA - G3" not in certifi.contents()
