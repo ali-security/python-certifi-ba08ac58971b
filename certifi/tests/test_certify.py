@@ -21,6 +21,24 @@ PEM_CERT_RE = re.compile(
     r"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", re.DOTALL
 )
 
+# GLOBALTRUST 2020 root, removed after the CA's long-running compliance
+# incidents (CVE-2024-39689), keyed by the SHA-256 fingerprint of the
+# DER-encoded certificate.
+GLOBALTRUST_2020_SHA256 = (
+    "9a296a5182d1d451a2e37f439b74daafa267523329f90f9a0d2007c334e23c9a"
+)
+
+
+def _bundle_sha256_fingerprints():
+    with open(certifi.where(), encoding="ascii") as f:
+        bundle = f.read()
+    blocks = PEM_CERT_RE.findall(bundle)
+    assert blocks, "no certificates found in the CA bundle"
+    return {
+        hashlib.sha256(base64.b64decode("".join(block.split()))).hexdigest()
+        for block in blocks
+    }
+
 
 class TestCertifi(unittest.TestCase):
     def test_cabundle_exists(self) -> None:
@@ -51,3 +69,12 @@ class TestCertifi(unittest.TestCase):
         )
         assert not found, "distrusted roots still in CA bundle: %s" % found
         assert "E-Tugra" not in certifi.contents()
+
+    def test_globaltrust_2020_root_not_trusted(self) -> None:
+        # CVE-2024-39689: a chain anchored at the GLOBALTRUST 2020 root must
+        # not validate against the bundle, so that root may not be in it.
+        trusted = _bundle_sha256_fingerprints()
+        assert GLOBALTRUST_2020_SHA256 not in trusted, (
+            "GLOBALTRUST 2020 root still in CA bundle"
+        )
+        assert "GLOBALTRUST 2020" not in certifi.contents()
